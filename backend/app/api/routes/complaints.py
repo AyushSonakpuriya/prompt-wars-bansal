@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import asc, desc, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.security import (
     PERMISSIONS,
@@ -43,7 +43,11 @@ def list_complaints(
     db: Session = Depends(get_db),
 ):
     dept_scope = get_effective_department_scope(current_user, departmentId)
-    q = db.query(Complaint)
+    q = db.query(Complaint).options(
+        defer(Complaint.embedding),
+        defer(Complaint.geom),
+        defer(Complaint.synthetic_scenario_tag),
+    )
 
     if dept_scope:
         q = q.filter(Complaint.department_id == dept_scope)
@@ -113,6 +117,11 @@ def get_complaint(
 ):
     found = (
         db.query(Complaint)
+        .options(
+            defer(Complaint.embedding),
+            defer(Complaint.geom),
+            defer(Complaint.synthetic_scenario_tag),
+        )
         .filter(or_(Complaint.id == complaint_id, Complaint.reference_code == complaint_id))
         .first()
     )

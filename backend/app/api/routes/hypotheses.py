@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -82,7 +83,7 @@ def review_hypothesis(
     notes = list(hyp.review_notes or [])
     notes.append(
         {
-            "id": f"HNOTE-{int(now.timestamp() * 1000) % 100000}",
+            "id": f"HNOTE-{uuid.uuid4().hex[:8].upper()}",
             "authorName": current_user.name,
             "authorRole": current_user.role,
             "action": payload.status,

@@ -184,7 +184,11 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-md border border-slate-200 bg-white shadow-lg">
+            <div
+              role="dialog"
+              aria-label="Intelligence alerts"
+              className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-md border border-slate-200 bg-white shadow-lg"
+            >
               <div className="flex items-center justify-between border-b border-slate-200 px-3.5 py-2.5">
                 <span className="text-xs font-semibold text-slate-900">
                   Intelligence Alerts ({notifications.length})
@@ -223,7 +227,7 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
                         )}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">{n.message}</p>
-                      <p className="mt-1 text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
+                      <p className="mt-1 text-[10px] text-slate-500">{formatDateTime(n.createdAt)}</p>
                     </button>
                   ))
                 )}
@@ -259,7 +263,11 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
           </button>
 
           {showProfileMenu && (
-            <div className="absolute right-0 mt-2 w-72 rounded-md border border-slate-200 bg-white shadow-lg">
+            <div
+              role="menu"
+              aria-label="User account and role menu"
+              className="absolute right-0 mt-2 w-72 rounded-md border border-slate-200 bg-white shadow-lg"
+            >
               <div className="border-b border-slate-200 px-3.5 py-3">
                 <p className="text-xs font-semibold text-slate-900">{user?.name}</p>
                 <p className="text-xs text-slate-500">{user?.email}</p>
@@ -306,6 +314,7 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
               <div className="p-1.5">
                 <button
                   type="button"
+                  role="menuitem"
                   onClick={() => {
                     setShowProfileMenu(false);
                     logout();
@@ -313,7 +322,7 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
                   }}
                   className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 cursor-pointer"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   Sign out
                 </button>
               </div>

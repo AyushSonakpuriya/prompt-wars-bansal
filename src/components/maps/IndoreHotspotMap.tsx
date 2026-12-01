@@ -44,7 +44,11 @@ export function IndoreHotspotMap({
     : null;
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-md border border-slate-200 bg-slate-100 ${heightClass}`}>
+    <div
+      role="region"
+      aria-label="Interactive Indore grievance hotspot map showing ward density circles and complaint markers"
+      className={`relative w-full overflow-hidden rounded-md border border-slate-200 bg-slate-100 ${heightClass}`}
+    >
       <MapContainer
         center={INDORE_CENTER}
         zoom={12}

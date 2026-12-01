@@ -14,8 +14,11 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
   const end = Math.min(total, page * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
-      <div>
+    <nav
+      aria-label="Table pagination"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 text-xs text-slate-600"
+    >
+      <div aria-live="polite">
         Showing <span className="font-medium text-slate-900">{start}</span>–
         <span className="font-medium text-slate-900">{end}</span> of{' '}
         <span className="font-medium text-slate-900">{total}</span> records
@@ -26,7 +29,8 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
           variant="outline"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
+          aria-label="Previous page"
+          leftIcon={<ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />}
         >
           Previous
         </Button>
@@ -38,11 +42,12 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
           variant="outline"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
+          aria-label="Next page"
         >
           Next
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </div>
-    </div>
+    </nav>
   );
 }

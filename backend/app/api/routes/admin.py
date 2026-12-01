@@ -1,4 +1,5 @@
 import re
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -141,7 +142,7 @@ def create_user(
         else None
     )
     now = datetime.now(timezone.utc)
-    user_id = f"USR-{int(now.timestamp() * 1000) % 100000}"
+    user_id = f"USR-{uuid.uuid4().hex[:8].upper()}"
 
     new_user = User(
         id=user_id,
@@ -255,10 +256,15 @@ def get_settings_state(
     current_user: User = Depends(require_permission(PERMISSIONS["MANAGE_SETTINGS"])),
 ):
     gemini_ready = has_real_gemini_key()
+    embed_label = (
+        f"gemini-embedding-001 ({settings.EMBEDDING_DIMENSION}-dim, pgvector HNSW)"
+        if gemini_ready
+        else f"{settings.EMBEDDING_MODEL_NAME} / lexical-fallback ({settings.EMBEDDING_DIMENSION}-dim, pgvector)"
+    )
     return SystemSettingsStateOut(
         intelligence_mode="fastapi_connected",
         api_base_url_configured=True,
-        semantic_model_name=f"{settings.EMBEDDING_MODEL_NAME} ({settings.EMBEDDING_DIMENSION}-dim, pgvector)",
+        semantic_model_name=embed_label,
         anomaly_engine_status="online",
         llm_explanation_engine_status="online" if gemini_ready else "simulated",
         default_city_focus="Indore, Madhya Pradesh, India",

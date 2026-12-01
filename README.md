@@ -79,8 +79,17 @@ When running in mock demo mode, you can sign in via `/login` using any of the de
 
 ---
 
-## Known Limitations & Pending Backend Dependencies
+## FastAPI Backend, Database & Deployment
 
-- In local demo mode, mutations (hypothesis reviews, interventions, internal intake, user/department edits) persist only in in-memory browser state and reset on full page reload or via *System Settings → Reset Demo State*.
-- Real semantic embeddings (`intfloat/multilingual-e5-base` + `pgvector`), clustering (`DBSCAN`/`HDBSCAN`), statistical anomaly detection (`Isolation Forest`), `PostGIS` spatial queries, and `Gemini API` hypothesis/recommendation generation require connecting `VITE_API_BASE_URL` to the FastAPI backend.
-- Ad-hoc free-text similarity search returns an explicit pending-backend notice in mock mode.
+- **Backend (`backend/`):** FastAPI REST API (`uvicorn app.main:app --host 127.0.0.1 --port 8001`), pure-Python PostgreSQL connectivity (`SQLAlchemy==2.0.40` + `pg8000`) to Supabase (`pgvector` + `PostGIS`), JWT + bcrypt RBAC with department isolation, and live Gemini (`gemini-embedding-001` & `gemini-2.5-flash`) intelligence with deterministic fallback.
+- **Backend Automated Tests (`backend/`):**
+  ```bash
+  cd backend
+  .\venv\Scripts\python.exe -m pytest -v
+  ```
+- **Re-seed Clean Indore Demo Baseline (`100` complaints):**
+  ```bash
+  cd backend
+  .\venv\Scripts\python.exe -m app.database.seed_db --reset
+  ```
+- **Deployment Configs:** [render.yaml](render.yaml) (FastAPI backend) and [vercel.json](vercel.json) (React SPA frontend).

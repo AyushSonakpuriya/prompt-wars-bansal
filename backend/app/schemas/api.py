@@ -120,3 +120,13 @@ class UpdateDepartmentIn(CamelModel):
     head_officer_name: str | None = Field(default=None, min_length=2, max_length=160)
     is_active: bool | None = None
 
+
+class GenerateInsightsRequestIn(CamelModel):
+    cluster_id: str | None = Field(default=None, max_length=64)
+    department_id: str | None = Field(default=None, max_length=64)
+
+
+class GenerateRecommendationsRequestIn(CamelModel):
+    hypothesis_id: str | None = Field(default=None, max_length=64)
+    department_id: str | None = Field(default=None, max_length=64)
+

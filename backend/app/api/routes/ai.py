@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Body, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.security import (
     PERMISSIONS,
@@ -11,6 +11,8 @@ from app.database.connection import get_db
 from app.models import Cluster, Complaint, RootCauseHypothesis, User
 from app.schemas import (
     ComplaintOut,
+    GenerateInsightsRequestIn,
+    GenerateRecommendationsRequestIn,
     RecommendationOut,
     RootCauseHypothesisOut,
     SimilarComplaintMatchOut,
@@ -47,12 +49,14 @@ def find_similar_complaints(
         enforce_department_access(current_user, target.department_id)
 
         query_text = f"{target.title} {target.description} {target.category} {target.locality}"
+        stored_vec = list(target.embedding) if target.embedding is not None else None
         scored, engine_used = compute_complaint_similarity_matches(
             db=db,
             query_text=query_text,
             department_id=target.department_id,
             exclude_id=target.id,
             limit=payload.limit,
+            query_vector=stored_vec,
         )
 
         # Include cluster peers first if present and boost match list
@@ -61,6 +65,11 @@ def find_similar_complaints(
         if target.cluster_id:
             cluster_peers = (
                 db.query(Complaint)
+                .options(
+                    defer(Complaint.embedding),
+                    defer(Complaint.geom),
+                    defer(Complaint.synthetic_scenario_tag),
+                )
                 .filter(Complaint.cluster_id == target.cluster_id, Complaint.id != target.id)
                 .limit(payload.limit)
                 .all()
@@ -128,13 +137,12 @@ def find_similar_complaints(
 
 @router.post("/insights", response_model=list[RootCauseHypothesisOut])
 def generate_insights(
-    body: dict | None = Body(default=None),
+    payload: GenerateInsightsRequestIn = Body(default_factory=GenerateInsightsRequestIn),
     current_user: User = Depends(require_permission(PERMISSIONS["VIEW_HYPOTHESES"])),
     db: Session = Depends(get_db),
 ):
-    body = body or {}
-    cluster_id = body.get("clusterId")
-    req_dept = body.get("departmentId")
+    cluster_id = payload.cluster_id
+    req_dept = payload.department_id
     dept_scope = get_effective_department_scope(current_user, req_dept)
 
     q = db.query(Cluster)
@@ -172,13 +180,12 @@ def generate_insights(
 
 @router.post("/recommendations", response_model=list[RecommendationOut])
 def generate_recommendations(
-    body: dict | None = Body(default=None),
+    payload: GenerateRecommendationsRequestIn = Body(default_factory=GenerateRecommendationsRequestIn),
     current_user: User = Depends(require_permission(PERMISSIONS["VIEW_RECOMMENDATIONS"])),
     db: Session = Depends(get_db),
 ):
-    body = body or {}
-    hypothesis_id = body.get("hypothesisId")
-    req_dept = body.get("departmentId")
+    hypothesis_id = payload.hypothesis_id
+    req_dept = payload.department_id
     dept_scope = get_effective_department_scope(current_user, req_dept)
 
     q = db.query(RootCauseHypothesis)

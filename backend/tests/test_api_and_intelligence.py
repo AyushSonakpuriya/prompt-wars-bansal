@@ -390,3 +390,54 @@ def test_analytics_overview_trends_hotspots_and_departments(
 
     # Department officers cannot view cross-department performance benchmarking
     assert client.get("/analytics/departments", headers=water_officer_headers).status_code == 403
+
+
+def test_security_headers_validation_and_not_found_guards(
+    client,
+    water_officer_headers,
+):
+    health_resp = client.get("/health")
+    assert health_resp.headers.get("x-content-type-options") == "nosniff"
+    assert health_resp.headers.get("x-frame-options") == "DENY"
+    assert health_resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+
+    login_resp = client.post(
+        "/auth/login",
+        json={"identifier": "admin@indore-gie.gov.in", "password": "wrong-password"},
+    )
+    assert "no-store" in (login_resp.headers.get("cache-control") or "")
+
+    # Pydantic validation guards
+    bad_cmp = client.post(
+        "/complaints",
+        headers=water_officer_headers,
+        json={"title": "hi"},
+    )
+    assert bad_cmp.status_code == 422
+
+    bad_ai = client.post(
+        "/ai/insights",
+        headers=water_officer_headers,
+        json={"clusterId": ["not-a-string"]},
+    )
+    assert bad_ai.status_code == 422
+
+    # Clean 404 guards for nonexistent domain IDs
+    for path in (
+        "/complaints/CMP-NONEXISTENT-999",
+        "/clusters/CLU-NONEXISTENT-999",
+        "/hypotheses/HYP-NONEXISTENT-999",
+        "/interventions/INT-NONEXISTENT-999",
+    ):
+        assert client.get(path, headers=water_officer_headers).status_code == 404
+
+    # Stored pgvector complaint-ID similarity query
+    sim_by_id = client.post(
+        "/ai/similar",
+        headers=water_officer_headers,
+        json={"complaintId": "CMP-1001", "limit": 5},
+    )
+    assert sim_by_id.status_code == 200
+    sim_body = sim_by_id.json()
+    assert sim_body["analysisPending"] is False
+    assert len(sim_body["matches"]) > 0

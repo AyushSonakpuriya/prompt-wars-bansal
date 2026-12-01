@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, get_current_user, verify_password
@@ -20,14 +21,15 @@ def login(payload: LoginCredentialsIn, db: Session = Depends(get_db)):
             detail="Email/username and password are required.",
         )
 
-    users = db.query(User).all()
-    matched = next(
-        (
-            u
-            for u in users
-            if u.email.lower() == identifier or u.email.split("@")[0].lower() == identifier
-        ),
-        None,
+    matched = (
+        db.query(User)
+        .filter(
+            or_(
+                func.lower(User.email) == identifier,
+                func.lower(User.email).like(f"{identifier}@%"),
+            )
+        )
+        .first()
     )
     if not matched and identifier in {"admin", "officer", "analyst"}:
         role_map = {
@@ -35,7 +37,11 @@ def login(payload: LoginCredentialsIn, db: Session = Depends(get_db)):
             "officer": "department_officer",
             "analyst": "analyst",
         }
-        matched = next((u for u in users if u.role == role_map[identifier] and u.is_active), None)
+        matched = (
+            db.query(User)
+            .filter(User.role == role_map[identifier], User.is_active.is_(True))
+            .first()
+        )
 
     if not matched or not verify_password(payload.password, matched.password_hash):
         raise HTTPException(

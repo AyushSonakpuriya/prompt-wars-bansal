@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
+import { Pagination } from '@/components/ui/Pagination';
 import { Tabs } from '@/components/ui/Tabs';
 
 interface SampleRow {
@@ -98,6 +99,42 @@ describe('UI Accessibility & Keyboard Navigation', () => {
 
     await user.keyboard('{Home}');
     expect(overviewTab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('exposes aria-sort on sortable DataTable columns and accessible Pagination controls', async () => {
+    const user = userEvent.setup();
+    const onSort = vi.fn();
+    const onPageChange = vi.fn();
+    const columns: TableColumn<SampleRow>[] = [
+      { key: 'id', header: 'ID', sortable: true, render: (r) => r.id },
+      { key: 'name', header: 'Name', render: (r) => r.name },
+    ];
+
+    render(
+      <div>
+        <DataTable
+          columns={columns}
+          rows={[{ id: 'R-1', name: 'Rajwada Feeder' }]}
+          rowKey={(r) => r.id}
+          sortBy="id"
+          sortOrder="asc"
+          onSort={onSort}
+        />
+        <Pagination page={2} pageSize={10} total={25} onPageChange={onPageChange} />
+      </div>,
+    );
+
+    const idHeader = screen.getByRole('columnheader', { name: /ID/i });
+    expect(idHeader).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(screen.getByRole('button', { name: 'Sort by ID' }));
+    expect(onSort).toHaveBeenCalledWith('id');
+
+    const nav = screen.getByRole('navigation', { name: 'Table pagination' });
+    expect(nav).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(onPageChange).toHaveBeenNthCalledWith(1, 1);
+    expect(onPageChange).toHaveBeenNthCalledWith(2, 3);
   });
 });
 

@@ -49,10 +49,19 @@ export function DataTable<T>({
           <tr>
             {columns.map((col) => {
               const isSorted = sortBy === col.key;
+              const ariaSort =
+                col.sortable && onSort
+                  ? isSorted
+                    ? sortOrder === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                  : undefined;
               return (
                 <th
                   key={col.key}
                   scope="col"
+                  aria-sort={ariaSort}
                   className={cn(
                     'px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 whitespace-nowrap',
                     col.className,
@@ -62,17 +71,18 @@ export function DataTable<T>({
                     <button
                       type="button"
                       onClick={() => onSort(col.key)}
+                      aria-label={`Sort by ${col.header}`}
                       className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
                     >
                       <span>{col.header}</span>
                       {isSorted ? (
                         sortOrder === 'asc' ? (
-                          <ArrowUp className="h-3.5 w-3.5 text-blue-800" />
+                          <ArrowUp className="h-3.5 w-3.5 text-blue-800" aria-hidden="true" />
                         ) : (
-                          <ArrowDown className="h-3.5 w-3.5 text-blue-800" />
+                          <ArrowDown className="h-3.5 w-3.5 text-blue-800" aria-hidden="true" />
                         )
                       ) : (
-                        <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+                        <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                       )}
                     </button>
                   ) : (

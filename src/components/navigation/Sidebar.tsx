@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Shield, X } from 'lucide-react';
 import { NAVIGATION_GROUPS } from '@/app/navigation/navConfig';
 import { hasPermission } from '@/app/permissions/permissions';
 import { useAuth } from '@/app/providers/AuthContext';
+import { useDialogAccessibility } from '@/components/ui/useDialogAccessibility';
 import { cn } from '@/utils/formatters';
 
 interface SidebarProps {
@@ -19,6 +21,8 @@ export function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const { user } = useAuth();
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  useDialogAccessibility(mobileOpen, mobileDrawerRef, onCloseMobile);
 
   const visibleGroups = NAVIGATION_GROUPS.map((group) => ({
     ...group,
@@ -80,7 +84,7 @@ export function Sidebar({
           {visibleGroups.map((group) => (
             <div key={group.groupLabel}>
               {!isCompact && (
-                <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   {group.groupLabel}
                 </p>
               )}
@@ -150,12 +154,17 @@ export function Sidebar({
       {/* Mobile navigation drawer */}
       {mobileOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
           className="fixed inset-0 z-50 flex lg:hidden bg-slate-900/45"
           onClick={(e) => {
             if (e.target === e.currentTarget) onCloseMobile();
           }}
         >
-          <div className="w-72 max-w-[85vw] h-full shadow-xl">{renderNavContent(true)}</div>
+          <div ref={mobileDrawerRef} tabIndex={-1} className="w-72 max-w-[85vw] h-full shadow-xl outline-none">
+            {renderNavContent(true)}
+          </div>
         </div>
       )}
     </>

@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer, load_only
 
 from app.core.security import PERMISSIONS, get_effective_department_scope, require_permission
 from app.database.connection import get_db
@@ -51,13 +51,29 @@ def get_analytics_overview(
     dept_scope = get_effective_department_scope(current_user, departmentId)
 
     cmps = _apply_complaint_filters(
-        db.query(Complaint), dept_scope, dateFrom, dateTo
+        db.query(Complaint).options(
+            load_only(
+                Complaint.id,
+                Complaint.department_id,
+                Complaint.category,
+                Complaint.language,
+                Complaint.status,
+                Complaint.is_repeat_indicator,
+            )
+        ),
+        dept_scope,
+        dateFrom,
+        dateTo,
     ).all()
 
-    clu_q = db.query(Cluster)
-    hyp_q = db.query(RootCauseHypothesis)
-    int_q = db.query(Intervention)
-    dept_q = db.query(Department)
+    clu_q = db.query(Cluster).options(load_only(Cluster.id))
+    hyp_q = db.query(RootCauseHypothesis).options(
+        load_only(RootCauseHypothesis.id, RootCauseHypothesis.review_status)
+    )
+    int_q = db.query(Intervention).options(
+        load_only(Intervention.id, Intervention.status)
+    )
+    dept_q = db.query(Department).options(load_only(Department.id, Department.name))
     if dept_scope:
         clu_q = clu_q.filter(Cluster.department_id == dept_scope)
         hyp_q = hyp_q.filter(RootCauseHypothesis.department_id == dept_scope)
@@ -135,7 +151,17 @@ def get_analytics_trends(
 ):
     dept_scope = get_effective_department_scope(current_user, departmentId)
     cmps = _apply_complaint_filters(
-        db.query(Complaint), dept_scope, dateFrom, dateTo
+        db.query(Complaint).options(
+            load_only(
+                Complaint.id,
+                Complaint.submitted_at,
+                Complaint.is_repeat_indicator,
+                Complaint.status,
+            )
+        ),
+        dept_scope,
+        dateFrom,
+        dateTo,
     ).all()
 
     buckets: dict[str, dict[str, int]] = defaultdict(
@@ -197,7 +223,7 @@ def get_analytics_hotspots(
     db: Session = Depends(get_db),
 ):
     dept_scope = get_effective_department_scope(current_user, departmentId)
-    q = db.query(GeographicHotspot)
+    q = db.query(GeographicHotspot).options(defer(GeographicHotspot.geom))
     if dept_scope:
         q = q.filter(GeographicHotspot.department_id == dept_scope)
     if locality:
@@ -223,10 +249,43 @@ def get_department_performance(
     current_user: User = Depends(require_permission(PERMISSIONS["VIEW_DEPARTMENT_PERFORMANCE"])),
     db: Session = Depends(get_db),
 ):
-    departments = db.query(Department).all()
-    complaints = db.query(Complaint).all()
-    hypotheses = db.query(RootCauseHypothesis).all()
-    interventions = db.query(Intervention).all()
+    departments = db.query(Department).options(load_only(Department.id, Department.name)).all()
+    complaints = (
+        db.query(Complaint)
+        .options(
+            load_only(
+                Complaint.id,
+                Complaint.department_id,
+                Complaint.is_repeat_indicator,
+                Complaint.status,
+                Complaint.submitted_at,
+                Complaint.resolution_history,
+            )
+        )
+        .all()
+    )
+    hypotheses = (
+        db.query(RootCauseHypothesis)
+        .options(
+            load_only(
+                RootCauseHypothesis.id,
+                RootCauseHypothesis.department_id,
+                RootCauseHypothesis.review_status,
+            )
+        )
+        .all()
+    )
+    interventions = (
+        db.query(Intervention)
+        .options(
+            load_only(
+                Intervention.id,
+                Intervention.department_id,
+                Intervention.status,
+            )
+        )
+        .all()
+    )
 
     summaries: list[DepartmentPerformanceSummaryOut] = []
     for d in departments:

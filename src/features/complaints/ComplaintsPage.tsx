@@ -218,7 +218,7 @@ export function ComplaintsPage() {
             {c.isExactDuplicate ? 'Duplicate' : 'Repeat'}
           </Badge>
         ) : (
-          <span className="text-xs text-slate-400">Standard</span>
+          <span className="text-xs text-slate-500">Standard</span>
         ),
     },
   ];
@@ -386,7 +386,7 @@ export function ComplaintsPage() {
       </div>
 
       {/* Results Count */}
-      <div className="flex items-center justify-between text-xs text-slate-600">
+      <div aria-live="polite" className="flex items-center justify-between text-xs text-slate-600">
         <span>
           <strong>{total}</strong> complaint record(s) matching current filters
         </span>
@@ -543,7 +543,7 @@ function InternalIntakeModal({
     >
       <form id="internal-intake-form" onSubmit={handleSubmit} className="space-y-4">
         {formError && (
-          <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          <div role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
             {formError}
           </div>
         )}

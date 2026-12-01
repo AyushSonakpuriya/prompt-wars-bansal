@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.security import (
     PERMISSIONS,
@@ -21,7 +21,7 @@ def list_clusters(
     db: Session = Depends(get_db),
 ):
     dept_scope = get_effective_department_scope(current_user, departmentId)
-    q = db.query(Cluster)
+    q = db.query(Cluster).options(defer(Cluster.centroid_embedding))
     if dept_scope:
         q = q.filter(Cluster.department_id == dept_scope)
     clusters = q.order_by(Cluster.last_reported_at.desc()).all()
@@ -34,7 +34,12 @@ def get_cluster(
     current_user: User = Depends(require_permission(PERMISSIONS["VIEW_CLUSTERS"])),
     db: Session = Depends(get_db),
 ):
-    cluster = db.query(Cluster).filter(Cluster.id == cluster_id).first()
+    cluster = (
+        db.query(Cluster)
+        .options(defer(Cluster.centroid_embedding))
+        .filter(Cluster.id == cluster_id)
+        .first()
+    )
     if not cluster:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -44,6 +49,11 @@ def get_cluster(
 
     complaints = (
         db.query(Complaint)
+        .options(
+            defer(Complaint.embedding),
+            defer(Complaint.geom),
+            defer(Complaint.synthetic_scenario_tag),
+        )
         .filter(Complaint.cluster_id == cluster.id)
         .order_by(Complaint.submitted_at.desc())
         .all()

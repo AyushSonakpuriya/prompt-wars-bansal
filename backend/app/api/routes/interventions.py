@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -314,7 +315,7 @@ def update_intervention_status(
     updates = list(iv.progress_updates or [])
     updates.append(
         {
-            "id": f"IPU-{int(now.timestamp() * 1000) % 100000}",
+            "id": f"IPU-{uuid.uuid4().hex[:8].upper()}",
             "timestamp": now.isoformat(),
             "authorName": current_user.name,
             "statusAfter": payload.status,
