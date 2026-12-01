@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/utils/formatters';
+import { useDialogAccessibility } from './useDialogAccessibility';
 
 interface DrawerProps {
   open: boolean;
@@ -21,14 +22,9 @@ export function Drawer({
   widthClass = 'max-w-xl',
   children,
 }: DrawerProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const titleId = useId();
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialogAccessibility(open, drawerRef, onClose);
 
   if (!open) return null;
 
@@ -40,28 +36,32 @@ export function Drawer({
       )}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-labelledby={titleId}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
+        ref={drawerRef}
+        tabIndex={-1}
         className={cn(
-          'flex h-full w-full flex-col border-slate-200 bg-white shadow-xl',
+          'flex h-full w-full flex-col border-slate-200 bg-white shadow-xl outline-none',
           side === 'right' ? 'border-l' : 'border-r',
           widthClass,
         )}
       >
         <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
           <div className="min-w-0 pr-3">
-            <h2 className="truncate text-base font-semibold text-slate-900">{title}</h2>
+            <h2 id={titleId} className="truncate text-base font-semibold text-slate-900">
+              {title}
+            </h2>
             {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>

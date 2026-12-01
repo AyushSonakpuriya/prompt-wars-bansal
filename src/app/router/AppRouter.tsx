@@ -1,6 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PERMISSIONS } from '@/app/permissions/permissions';
 import { AppShell } from '@/components/layout/AppShell';
+import { LoadingState } from '@/components/ui/States';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { NotFoundPage, UnauthorizedPage } from '@/features/auth/StatusPages';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
@@ -10,23 +12,57 @@ import { ClustersPage } from '@/features/complaint-clusters/ClustersPage';
 import { ClusterDetailPage } from '@/features/complaint-clusters/ClusterDetailPage';
 import { RootCausesPage } from '@/features/root-causes/RootCausesPage';
 import { RootCauseDetailPage } from '@/features/root-causes/RootCauseDetailPage';
-import { GeographicIntelligencePage } from '@/features/geographic-intelligence/GeographicIntelligencePage';
 import { ResolutionQualityPage } from '@/features/resolution-quality/ResolutionQualityPage';
 import { RecommendationsPage } from '@/features/recommendations/RecommendationsPage';
 import { InterventionsPage } from '@/features/interventions/InterventionsPage';
 import { InterventionDetailPage } from '@/features/interventions/InterventionDetailPage';
-import { AnalyticsOverviewPage } from '@/features/analytics/AnalyticsOverviewPage';
-import { DepartmentPerformancePage } from '@/features/analytics/DepartmentPerformancePage';
-import { TrendAnalysisPage } from '@/features/analytics/TrendAnalysisPage';
-import { UsersManagementPage } from '@/features/admin/UsersManagementPage';
-import { DepartmentsManagementPage } from '@/features/admin/DepartmentsManagementPage';
-import { AuditLogPage } from '@/features/admin/AuditLogPage';
-import { SystemSettingsPage } from '@/features/admin/SystemSettingsPage';
 import { RequireAuth, RequirePermission } from './RouteGuards';
+
+const GeographicIntelligencePage = lazy(() =>
+  import('@/features/geographic-intelligence/GeographicIntelligencePage').then((m) => ({
+    default: m.GeographicIntelligencePage,
+  })),
+);
+const AnalyticsOverviewPage = lazy(() =>
+  import('@/features/analytics/AnalyticsOverviewPage').then((m) => ({
+    default: m.AnalyticsOverviewPage,
+  })),
+);
+const DepartmentPerformancePage = lazy(() =>
+  import('@/features/analytics/DepartmentPerformancePage').then((m) => ({
+    default: m.DepartmentPerformancePage,
+  })),
+);
+const TrendAnalysisPage = lazy(() =>
+  import('@/features/analytics/TrendAnalysisPage').then((m) => ({
+    default: m.TrendAnalysisPage,
+  })),
+);
+const UsersManagementPage = lazy(() =>
+  import('@/features/admin/UsersManagementPage').then((m) => ({
+    default: m.UsersManagementPage,
+  })),
+);
+const DepartmentsManagementPage = lazy(() =>
+  import('@/features/admin/DepartmentsManagementPage').then((m) => ({
+    default: m.DepartmentsManagementPage,
+  })),
+);
+const AuditLogPage = lazy(() =>
+  import('@/features/admin/AuditLogPage').then((m) => ({
+    default: m.AuditLogPage,
+  })),
+);
+const SystemSettingsPage = lazy(() =>
+  import('@/features/admin/SystemSettingsPage').then((m) => ({
+    default: m.SystemSettingsPage,
+  })),
+);
 
 export function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<LoadingState label="Loading module..." />}>
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
 
       <Route element={<RequireAuth />}>
@@ -197,7 +233,8 @@ export function AppRoutes() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { cn } from '@/utils/formatters';
 
 export interface TabDefinition {
@@ -14,6 +15,23 @@ interface TabsProps {
 }
 
 export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleKeyDown = (idx: number, key: string) => {
+    if (tabs.length === 0) return;
+    let nextIdx: number | null = null;
+    if (key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (key === 'Home') nextIdx = 0;
+    else if (key === 'End') nextIdx = tabs.length - 1;
+
+    if (nextIdx !== null) {
+      const nextTab = tabs[nextIdx];
+      onChange(nextTab.id);
+      tabRefs.current[nextIdx]?.focus();
+    }
+  };
+
   return (
     <div
       role="tablist"
@@ -22,15 +40,20 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
         className,
       )}
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab, idx) => {
         const active = tab.id === activeTab;
         return (
           <button
             key={tab.id}
+            ref={(el) => {
+              tabRefs.current[idx] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
+            onKeyDown={(e) => handleKeyDown(idx, e.key)}
             className={cn(
               'inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer',
               active

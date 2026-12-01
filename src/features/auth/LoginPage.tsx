@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Shield, UserCheck } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthContext';
+import { apiConfigSummary } from '@/services/api';
 import { DEMO_ACCOUNT_PRESETS } from '@/services/auth/authService';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/FormControls';
@@ -12,9 +13,12 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/dashboard';
+  const isMockMode = apiConfigSummary.isMockDataMode;
 
-  const [identifier, setIdentifier] = useState('officer.water@indore-gie.gov.in');
-  const [password, setPassword] = useState('demo1234');
+  const [identifier, setIdentifier] = useState(
+    isMockMode ? 'officer.water@indore-gie.gov.in' : '',
+  );
+  const [password, setPassword] = useState(isMockMode ? 'demo1234' : '');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,14 +54,22 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-slate-100 px-4 py-10">
-      <div className="mx-auto w-full max-w-4xl">
-        <div className="mb-4">
-          <DemoDataNotice />
-        </div>
+      <div className={isMockMode ? 'mx-auto w-full max-w-4xl' : 'mx-auto w-full max-w-lg'}>
+        {isMockMode && (
+          <div className="mb-4">
+            <DemoDataNotice />
+          </div>
+        )}
 
-        <div className="grid overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm md:grid-cols-12">
+        <div
+          className={
+            isMockMode
+              ? 'grid overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm md:grid-cols-12'
+              : 'overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm'
+          }
+        >
           {/* Left Sign-In Form */}
-          <div className="p-6 sm:p-8 md:col-span-7">
+          <div className={isMockMode ? 'p-6 sm:p-8 md:col-span-7' : 'p-6 sm:p-8'}>
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-800 text-white">
                 <Shield className="h-5 w-5" aria-hidden="true" />
@@ -139,44 +151,46 @@ export function LoginPage() {
             </form>
 
             <p className="mt-5 text-[11px] leading-relaxed text-slate-500">
-              Note: This demonstration uses an isolated mock authentication adapter. In
-              production, authentication and department-level authorization are enforced by
-              FastAPI and Supabase security policies.
+              {isMockMode
+                ? 'Note: This demonstration uses an isolated mock authentication adapter. In production, authentication and department-level authorization are enforced by FastAPI and Supabase security policies.'
+                : 'Authentication and department-level authorization are enforced server-side by the connected API.'}
             </p>
           </div>
 
-          {/* Right Demo Role Access Panel */}
-          <div className="border-t border-slate-200 bg-slate-50 p-6 sm:p-8 md:col-span-5 md:border-l md:border-t-0">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
-              <UserCheck className="h-4 w-4 text-blue-800" />
-              <span>Demo Environment Access</span>
-            </div>
-            <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-              Select a role below to evaluate role-aware dashboards, scoped permissions, and
-              cross-module workflows using synthetic Indore data.
-            </p>
+          {/* Right Demo Role Access Panel (mock demo mode only) */}
+          {isMockMode && (
+            <div className="border-t border-slate-200 bg-slate-50 p-6 sm:p-8 md:col-span-5 md:border-l md:border-t-0">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
+                <UserCheck className="h-4 w-4 text-blue-800" />
+                <span>Demo Environment Access</span>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                Select a role below to evaluate role-aware dashboards, scoped permissions, and
+                cross-module workflows using synthetic Indore data.
+              </p>
 
-            <div className="mt-4 space-y-2.5">
-              {DEMO_ACCOUNT_PRESETS.map((preset) => (
-                <button
-                  key={preset.role}
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => handleQuickDemo(preset.role)}
-                  className="w-full rounded-md border border-slate-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900">{preset.label}</span>
-                    <span className="text-[11px] font-medium text-blue-800">Enter →</span>
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-500">{preset.email}</p>
-                  <p className="mt-1 text-[11px] text-slate-600 leading-snug">
-                    {preset.description}
-                  </p>
-                </button>
-              ))}
+              <div className="mt-4 space-y-2.5">
+                {DEMO_ACCOUNT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.role}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => handleQuickDemo(preset.role)}
+                    className="w-full rounded-md border border-slate-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-900">{preset.label}</span>
+                      <span className="text-[11px] font-medium text-blue-800">Enter →</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500">{preset.email}</p>
+                    <p className="mt-1 text-[11px] text-slate-600 leading-snug">
+                      {preset.description}
+                    </p>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

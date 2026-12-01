@@ -1,10 +1,11 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
-  authenticateDemoUser,
+  authenticateUser,
   loadStoredSession,
   persistSession,
   switchDemoRole,
 } from '@/services/auth/authService';
+import { registerUnauthorizedHandler } from '@/services/api/apiClient';
 import type { AuthSession, LoginCredentials } from '@/types/api';
 import type { User, UserRole } from '@/types/domain';
 
@@ -22,8 +23,18 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession());
 
+  const logout = useCallback(() => {
+    persistSession(null);
+    setSession(null);
+  }, []);
+
+  useEffect(() => {
+    registerUnauthorizedHandler(logout);
+    return () => registerUnauthorizedHandler(() => {});
+  }, [logout]);
+
   const login = useCallback(async (credentials: LoginCredentials) => {
-    const next = await authenticateDemoUser(credentials);
+    const next = await authenticateUser(credentials);
     setSession(next);
     return next;
   }, []);
@@ -31,11 +42,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const switchRoleDemo = useCallback(async (role: UserRole) => {
     const next = await switchDemoRole(role);
     setSession(next);
-  }, []);
-
-  const logout = useCallback(() => {
-    persistSession(null);
-    setSession(null);
   }, []);
 
   return (

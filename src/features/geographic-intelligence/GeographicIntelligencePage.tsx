@@ -29,6 +29,7 @@ export function GeographicIntelligencePage() {
   const [clusters, setClusters] = useState<ComplaintCluster[]>([]);
   const [hotspots, setHotspots] = useState<GeographicHotspot[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [complaintsTruncated, setComplaintsTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +65,8 @@ export function GeographicIntelligencePage() {
           category: category || undefined,
           locality: locality || undefined,
           clusterId: clusterId || undefined,
+          dateFrom: dateFrom || undefined,
+          dateTo: dateTo || undefined,
         },
         signal,
       ),
@@ -86,6 +89,7 @@ export function GeographicIntelligencePage() {
           : cmpRes.items;
         setHotspots(hs);
         setComplaints(filteredComplaints);
+        setComplaintsTruncated(cmpRes.total > cmpRes.items.length);
 
         const paramHotspotId = searchParams.get('hotspotId');
         const initial =
@@ -151,6 +155,11 @@ export function GeographicIntelligencePage() {
         <strong>Simulated Geographic Coordinates:</strong> Indore ward centroids and complaint
         markers shown in demo mode use synthetic coordinates for spatial investigation; production
         queries connect to PostGIS spatial tables.
+        {complaintsTruncated && (
+          <span className="ml-2 font-medium text-amber-800">
+            (Showing the latest 100 matching complaint pins; narrow filters to inspect older records.)
+          </span>
+        )}
       </div>
 
       {/* Map Filters */}

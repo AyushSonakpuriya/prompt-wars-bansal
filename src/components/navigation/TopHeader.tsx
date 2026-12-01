@@ -80,8 +80,18 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
         setShowProfileMenu(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowNotifications(false);
+        setShowProfileMenu(false);
+      }
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -161,6 +171,8 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
             type="button"
             onClick={() => setShowNotifications((s) => !s)}
             aria-label={`Notifications (${unreadCount} unread)`}
+            aria-expanded={showNotifications}
+            aria-haspopup="dialog"
             className="relative rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
           >
             <Bell className="h-4 w-4" />
@@ -227,6 +239,8 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
             onClick={() => setShowProfileMenu((s) => !s)}
             className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-left hover:bg-slate-50 cursor-pointer"
             aria-label="User account and role menu"
+            aria-expanded={showProfileMenu}
+            aria-haspopup="menu"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-800 text-xs font-semibold text-white">
               {user?.name
@@ -257,35 +271,37 @@ export function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
                 )}
               </div>
 
-              {/* Clearly labeled Development/Demo Role Switcher */}
-              <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <p className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <UserCheck className="h-3 w-3" />
-                  Demo Role Switcher
-                </p>
-                <div className="space-y-1">
-                  {DEMO_ACCOUNT_PRESETS.map((preset) => {
-                    const isCurrent = user?.role === preset.role;
-                    return (
-                      <button
-                        key={preset.role}
-                        type="button"
-                        onClick={() => handleRoleSwitch(preset.role)}
-                        className={`w-full rounded px-2 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                          isCurrent
-                            ? 'bg-blue-800 text-white font-medium'
-                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
+              {/* Clearly labeled Development/Demo Role Switcher (mock demo mode only) */}
+              {apiConfigSummary.isMockDataMode && (
+                <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                  <p className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    <UserCheck className="h-3 w-3" />
+                    Demo Role Switcher
+                  </p>
+                  <div className="space-y-1">
+                    {DEMO_ACCOUNT_PRESETS.map((preset) => {
+                      const isCurrent = user?.role === preset.role;
+                      return (
+                        <button
+                          key={preset.role}
+                          type="button"
+                          onClick={() => handleRoleSwitch(preset.role)}
+                          className={`w-full rounded px-2 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                            isCurrent
+                              ? 'bg-blue-800 text-white font-medium'
+                              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-[10px] text-slate-500">
+                    Demo-only UX switch. Production security is enforced by FastAPI.
+                  </p>
                 </div>
-                <p className="mt-1.5 text-[10px] text-slate-500">
-                  Demo-only UX switch. Production security is enforced by FastAPI.
-                </p>
-              </div>
+              )}
 
               <div className="p-1.5">
                 <button

@@ -78,6 +78,28 @@ export function setMockActorContext(actorName: string, actorRole: User['role']) 
   store.activeActorRole = actorRole;
 }
 
+export function findMockUserByIdentifier(identifier: string): User | null {
+  const idLower = identifier.trim().toLowerCase();
+  const direct = store.users.find(
+    (u) =>
+      u.email.toLowerCase() === idLower ||
+      u.email.split('@')[0].toLowerCase() === idLower,
+  );
+  if (direct) return clone(direct);
+
+  if (idLower === 'admin') return findMockUserByRole('system_admin');
+  if (idLower === 'officer') return findMockUserByRole('department_officer');
+  if (idLower === 'analyst') return findMockUserByRole('analyst');
+  return null;
+}
+
+export function findMockUserByRole(role: User['role']): User | null {
+  const found =
+    store.users.find((u) => u.role === role && u.isActive) ??
+    store.users.find((u) => u.role === role);
+  return found ? clone(found) : null;
+}
+
 export function resetMockStore() {
   store.complaints = clone(INITIAL_COMPLAINTS);
   store.clusters = clone(INITIAL_CLUSTERS);
@@ -381,6 +403,14 @@ export const mockApiAdapter: ApiClientContract = {
     if (params.clusterId) {
       list = list.filter((h) => h.clusterIds.includes(params.clusterId!));
     }
+    if (params.dateFrom) {
+      const from = new Date(params.dateFrom).getTime();
+      list = list.filter((h) => new Date(h.lastUpdatedAt).getTime() >= from);
+    }
+    if (params.dateTo) {
+      const to = new Date(params.dateTo).getTime() + 86_399_999;
+      list = list.filter((h) => new Date(h.lastUpdatedAt).getTime() <= to);
+    }
     return clone(list);
   },
 
@@ -551,26 +581,18 @@ export const mockApiAdapter: ApiClientContract = {
     };
     store.interventions[idx] = updated;
 
-    // If newly completed in demo mode, make sample post-observation metrics visible if baseline exists
-    if (payload.status === 'completed' && store.interventionMetrics[id] && !store.interventionMetrics[id].hasSufficientData) {
-      const base = Math.max(updated.relatedComplaintIds.length, 4);
-      const post = 1;
+    // Newly completed interventions retain an honest insufficient-data state until
+    // a real post-implementation observation window is aggregated by the backend.
+    if (
+      payload.status === 'completed' &&
+      store.interventionMetrics[id] &&
+      !store.interventionMetrics[id].hasSufficientData
+    ) {
       store.interventionMetrics[id] = {
-        interventionId: id,
-        hasSufficientData: true,
-        baselinePeriodLabel: `Pre-intervention (${updated.startDate})`,
-        baselineComplaintCount: base,
-        postPeriodLabel: `Post-completion demo window (${actualCompletionDate})`,
-        postComplaintCount: post,
-        absoluteChange: post - base,
-        percentageChange: Number((((post - base) / base) * 100).toFixed(1)),
-        dailySeries: [
-          { periodLabel: 'Pre W-2', phase: 'before', complaintCount: Math.ceil(base / 2) },
-          { periodLabel: 'Pre W-1', phase: 'before', complaintCount: Math.floor(base / 2) },
-          { periodLabel: 'Post W+1', phase: 'after', complaintCount: post },
-        ],
-        disclaimer:
-          'Simulated Demo Observation: A reduction in complaint volume after intervention is an observed association, not automatic proof of causation.',
+        ...store.interventionMetrics[id],
+        postPeriodLabel: `Completed ${actualCompletionDate} (observation window pending)`,
+        insufficientDataReason:
+          'Intervention was just marked completed; before-and-after impact metrics require a post-completion observation window and backend aggregation.',
       };
     }
 
@@ -695,11 +717,14 @@ export const mockApiAdapter: ApiClientContract = {
       list = list.filter((p) => p.date <= params.dateTo!);
     }
     if (params.departmentId) {
-      // Scale deterministically in demo mode when filtering by a single department
-      const factor = params.departmentId === 'DEPT-WATER' ? 0.45 : params.departmentId === 'DEPT-SAN' ? 0.35 : 0.2;
+      const totalCount = Math.max(store.complaints.length, 1);
+      const deptCount = store.complaints.filter(
+        (c) => c.departmentId === params.departmentId,
+      ).length;
+      const factor = deptCount / totalCount;
       list = list.map((p) => ({
         ...p,
-        totalComplaints: Math.max(1, Math.round(p.totalComplaints * factor)),
+        totalComplaints: deptCount === 0 ? 0 : Math.max(1, Math.round(p.totalComplaints * factor)),
         repeatComplaints: Math.round(p.repeatComplaints * factor),
         resolvedComplaints: Math.round(p.resolvedComplaints * factor),
       }));
@@ -713,6 +738,22 @@ export const mockApiAdapter: ApiClientContract = {
       const dCmps = store.complaints.filter((c) => c.departmentId === d.id);
       const dHyps = store.hypotheses.filter((h) => h.departmentId === d.id);
       const dInts = store.interventions.filter((i) => i.departmentId === d.id);
+      const durationsHours: number[] = [];
+      for (const cmp of dCmps) {
+        if (cmp.resolutionHistory.length > 0) {
+          const submittedMs = new Date(cmp.submittedAt).getTime();
+          const resolvedMs = new Date(cmp.resolutionHistory[0].resolvedAt).getTime();
+          if (!Number.isNaN(submittedMs) && !Number.isNaN(resolvedMs) && resolvedMs >= submittedMs) {
+            durationsHours.push((resolvedMs - submittedMs) / 3_600_000);
+          }
+        }
+      }
+      const avgResolutionHours =
+        durationsHours.length > 0
+          ? Number(
+            (durationsHours.reduce((sum, h) => sum + h, 0) / durationsHours.length).toFixed(1),
+          )
+          : null;
       return {
         departmentId: d.id,
         departmentName: d.name,
@@ -720,7 +761,7 @@ export const mockApiAdapter: ApiClientContract = {
         recurringComplaints: dCmps.filter((c) => c.isRepeatIndicator).length,
         resolvedCount: dCmps.filter((c) => c.status === 'resolved').length,
         reopenedCount: dCmps.filter((c) => c.status === 'reopened').length,
-        avgResolutionHours: dCmps.some((c) => c.resolutionHistory.length > 0) ? 46 : null,
+        avgResolutionHours,
         activeHypothesesCount: dHyps.filter((h) => h.reviewStatus !== 'rejected').length,
         completedInterventionsCount: dInts.filter((i) => i.status === 'completed').length,
         inProgressInterventionsCount: dInts.filter((i) =>

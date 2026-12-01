@@ -88,9 +88,22 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onRowClick(row);
+                      }
+                    }
+                  : undefined
+              }
               className={cn(
                 'transition-colors',
-                onRowClick ? 'cursor-pointer hover:bg-blue-50/50' : 'hover:bg-slate-50/70',
+                onRowClick
+                  ? 'cursor-pointer hover:bg-blue-50/50 focus-visible:bg-blue-50/70'
+                  : 'hover:bg-slate-50/70',
               )}
             >
               {columns.map((col) => (

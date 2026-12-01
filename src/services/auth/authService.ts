@@ -1,8 +1,12 @@
-import { INITIAL_USERS } from '@/services/mock/mockData';
-import { setMockActorContext } from '@/services/mock/mockAdapter';
+import { apiConfigSummary } from '@/services/api';
+import {
+  findMockUserByIdentifier,
+  findMockUserByRole,
+  setMockActorContext,
+} from '@/services/mock/mockAdapter';
 import { registerAuthTokenProvider } from '@/services/api/apiClient';
 import type { AuthSession, LoginCredentials } from '@/types/api';
-import type { UserRole } from '@/types/domain';
+import type { User, UserRole } from '@/types/domain';
 
 const SESSION_STORAGE_KEY = 'gie_indore_demo_session_v1';
 
@@ -43,8 +47,15 @@ export function loadStoredSession(): AuthSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AuthSession;
     if (!parsed?.user?.id || !parsed?.user?.role) return null;
+    // Never accept demo sessions when running against the real REST backend
+    if (!apiConfigSummary.isMockDataMode && parsed.isMockSession) {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
     currentToken = parsed.token;
-    setMockActorContext(parsed.user.name, parsed.user.role);
+    if (parsed.isMockSession) {
+      setMockActorContext(parsed.user.name, parsed.user.role);
+    }
     return parsed;
   } catch {
     return null;
@@ -54,7 +65,9 @@ export function loadStoredSession(): AuthSession | null {
 export function persistSession(session: AuthSession | null) {
   currentToken = session?.token ?? null;
   if (session) {
-    setMockActorContext(session.user.name, session.user.role);
+    if (session.isMockSession) {
+      setMockActorContext(session.user.name, session.user.role);
+    }
     window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
   } else {
     window.localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -62,8 +75,57 @@ export function persistSession(session: AuthSession | null) {
 }
 
 /**
+ * Authenticates via FastAPI (/auth/login) when VITE_API_BASE_URL is configured
+ * and VITE_USE_MOCK_DATA is "false", or via the isolated demo adapter in mock mode.
+ */
+export async function authenticateUser(
+  credentials: LoginCredentials,
+): Promise<AuthSession> {
+  if (apiConfigSummary.isMockDataMode) {
+    return authenticateDemoUser(credentials);
+  }
+
+  const identifier = credentials.identifier.trim();
+  const password = credentials.password;
+  if (!identifier || !password.trim()) {
+    throw new Error('Please enter both email/username and password.');
+  }
+
+  const base = (apiConfigSummary.apiBaseUrl ?? '').replace(/\/+$/, '');
+  const res = await fetch(`${base}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier, password }),
+  });
+
+  if (!res.ok) {
+    let detail = `Authentication failed (${res.status})`;
+    try {
+      const body = (await res.json()) as { detail?: string; message?: string };
+      detail = body.detail || body.message || detail;
+    } catch {
+      // Ignore parse errors on non-JSON responses
+    }
+    throw new Error(detail);
+  }
+
+  const data = (await res.json()) as { user: User; token: string };
+  if (!data?.user?.id || !data?.user?.role || !data?.token) {
+    throw new Error('Invalid authentication response from server.');
+  }
+
+  const session: AuthSession = {
+    user: data.user,
+    token: data.token,
+    isMockSession: false,
+  };
+  persistSession(session);
+  return session;
+}
+
+/**
  * Isolated mock authentication adapter for demo/development mode.
- * Production deployments must replace this with FastAPI JWT / OIDC verification.
+ * Production deployments must use FastAPI JWT / OIDC verification.
  */
 export async function authenticateDemoUser(
   credentials: LoginCredentials,
@@ -79,19 +141,7 @@ export async function authenticateDemoUser(
     throw new Error('Invalid credentials. Demo passwords must be at least 4 characters.');
   }
 
-  const matched =
-    INITIAL_USERS.find(
-      (u) =>
-        u.email.toLowerCase() === idLower ||
-        u.email.split('@')[0].toLowerCase() === idLower,
-    ) ??
-    (idLower === 'admin'
-      ? INITIAL_USERS[0]
-      : idLower === 'officer'
-        ? INITIAL_USERS[1]
-        : idLower === 'analyst'
-          ? INITIAL_USERS[3]
-          : null);
+  const matched = findMockUserByIdentifier(idLower);
 
   if (!matched) {
     throw new Error(
@@ -113,8 +163,16 @@ export async function authenticateDemoUser(
 }
 
 export async function switchDemoRole(role: UserRole): Promise<AuthSession> {
+  if (!apiConfigSummary.isMockDataMode) {
+    throw new Error('Role switching is disabled outside local demo mode.');
+  }
   const preset = DEMO_ACCOUNT_PRESETS.find((p) => p.role === role);
-  const user = INITIAL_USERS.find((u) => u.email === preset?.email) ?? INITIAL_USERS[0];
+  const user =
+    (preset?.email ? findMockUserByIdentifier(preset.email) : null) ??
+    findMockUserByRole(role);
+  if (!user || !user.isActive) {
+    throw new Error(`No active demo account available for role ${role}.`);
+  }
   const session: AuthSession = {
     user,
     token: `demo-token-${user.role}-${Date.now()}`,

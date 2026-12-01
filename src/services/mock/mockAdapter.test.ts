@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockApiAdapter, resetMockStore, setMockActorContext } from './mockAdapter';
+import { authenticateDemoUser } from '@/services/auth/authService';
 
 describe('Mock API adapter data integrity & multilingual intelligence', () => {
   beforeEach(() => {
@@ -75,5 +76,37 @@ describe('Mock API adapter data integrity & multilingual intelligence', () => {
     const activeMetrics = await mockApiAdapter.getInterventionMetrics('INT-IND-002');
     expect(activeMetrics.hasSufficientData).toBe(false);
     expect(activeMetrics.postComplaintCount).toBeNull();
+  });
+
+  it('syncs newly created and deactivated user accounts with demo authentication', async () => {
+    const created = await mockApiAdapter.createUser({
+      name: 'New Zone Engineer',
+      email: 'new.zone@indore-gie.gov.in',
+      role: 'department_officer',
+      departmentId: 'DEPT-WATER',
+      designation: 'Assistant Engineer',
+    });
+
+    const session = await authenticateDemoUser({
+      identifier: created.email,
+      password: 'password123',
+    });
+    expect(session.user.id).toBe(created.id);
+
+    await mockApiAdapter.updateUser(created.id, { isActive: false });
+    await expect(
+      authenticateDemoUser({ identifier: created.email, password: 'password123' }),
+    ).rejects.toThrow(/deactivated/i);
+  });
+
+  it('does not fabricate post-intervention metrics when completing a pending intervention', async () => {
+    await mockApiAdapter.updateInterventionStatus('INT-IND-001', {
+      status: 'completed',
+      note: 'Completed physical valve calibration.',
+      actualCompletionDate: '2026-12-01',
+    });
+    const metrics = await mockApiAdapter.getInterventionMetrics('INT-IND-001');
+    expect(metrics.hasSufficientData).toBe(false);
+    expect(metrics.postComplaintCount).toBeNull();
   });
 });

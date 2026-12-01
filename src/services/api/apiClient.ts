@@ -44,9 +44,16 @@ export class ApiRequestError extends Error {
 }
 
 let authTokenProvider: () => string | null = () => null;
+let unauthorizedHandler: () => void = () => {};
+
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 export function registerAuthTokenProvider(provider: () => string | null) {
   authTokenProvider = provider;
+}
+
+export function registerUnauthorizedHandler(handler: () => void) {
+  unauthorizedHandler = handler;
 }
 
 function buildQuery(params: Record<string, string | number | boolean | undefined | null>): string {
@@ -76,12 +83,34 @@ export function createRestApiClient(baseUrl: string): ApiClientContract {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await fetch(`${cleanBase}${path}`, {
-      ...options,
-      headers,
-    });
+    const controller = new AbortController();
+    const externalSignal = options.signal;
+    if (externalSignal?.aborted) {
+      controller.abort(externalSignal.reason);
+    }
+    const onExternalAbort = () => controller.abort(externalSignal?.reason);
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+    const timeoutId = setTimeout(() => {
+      controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+    }, DEFAULT_TIMEOUT_MS);
+
+    let res: Response;
+    try {
+      res = await fetch(`${cleanBase}${path}`, {
+        ...options,
+        signal: controller.signal,
+        headers,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    }
 
     if (!res.ok) {
+      if (res.status === 401) {
+        unauthorizedHandler();
+      }
       let detail = `Request failed (${res.status})`;
       try {
         const body = (await res.json()) as { detail?: string; message?: string };
