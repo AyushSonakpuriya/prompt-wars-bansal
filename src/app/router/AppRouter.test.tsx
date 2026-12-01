@@ -69,7 +69,9 @@ describe('Routing, login flow, and role-based access control', () => {
     await user.click(screen.getByRole('button', { name: /Analyst \/ Senior Officer/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Cross-Department/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: /Cross-Department Analytics Dashboard/i }),
+      ).toBeInTheDocument();
     });
 
     window.history.pushState({}, '', '/nonexistent-module');

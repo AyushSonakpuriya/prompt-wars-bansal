@@ -26,5 +26,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    env: {
+      VITE_USE_MOCK_DATA: 'true',
+      VITE_API_BASE_URL: '',
+    },
   },
 });
